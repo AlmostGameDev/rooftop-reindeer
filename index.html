@@ -30,13 +30,16 @@
         const ROOF = 250;
         const GRAVITY = 1000;   // how hard he's pulled down
         const JUMP = 500;       // how fast he jumps up
-        const ember = { x: 120, y: ROOF, vy: 0, onGround: true };
+        const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
+        const LEG_SWING = 2;     // how far each leg slides (px)
+        const LEG_SPEED = 14;    // how fast the legs move
 
         function drawEmber() {
             const x = ember.x, y = ember.y;
+            const swing = Math.sin(ember.legTime * LEG_SPEED) * LEG_SWING;
             ctx.fillStyle = '#8b5a2b';
-            ctx.fillRect(x, y - 16, 4, 16);        // back leg
-            ctx.fillRect(x + 24, y - 16, 4, 16);   // front leg
+            ctx.fillRect(x - swing, y - 16, 4, 16);        // back leg
+            ctx.fillRect(x + 24 + swing, y - 16, 4, 16);   // front leg
             ctx.fillRect(x - 2, y - 30, 34, 14);   // body
             ctx.fillRect(x + 24, y - 40, 8, 16);   // neck
             ctx.fillRect(x + 28, y - 46, 12, 8);   // head
@@ -75,6 +78,7 @@
                 ember.vy = 0;
                 ember.onGround = true;
             }
+            if (ember.onGround) ember.legTime += dt; // leg clock only ticks when on the ground
         }
 
         let last = performance.now();
