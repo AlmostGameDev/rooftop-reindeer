@@ -111,12 +111,22 @@
         function update(dt) {
             // the game's numbers change here
             if (gameOver) return;           // stop game if ember hit a chimney
+            const prevFeet = ember.y;       // where his feet were before moving
             ember.vy += GRAVITY * dt;
             ember.y += ember.vy * dt;
-            if (ember.y > ROOF) {
-                ember.y = ROOF;
+            let floor = ROOF;
+            const e = emberBox();
+            for (const c of chimneys) {
+                const top = ROOF - c.h - 5;    // top of snow roof
+                const over = e.left < c.x + c.w && e.right > c.x;   // ember is over chimney
+                if (over && prevFeet <= top +1) floor = Math.min(floor, top);   // if ember was above the chimney last frame, floor is the top of the chimney
+            }
+            if (ember.y > floor) {          // if ember is below the floor, put him on the floor
+                ember.y = floor;
                 ember.vy = 0;
                 ember.onGround = true;
+            } else {
+                ember.onGround = false;
             }
             if (ember.onGround) ember.legTime += dt; // leg clock only ticks when on the ground
             for (const c of chimneys) c.x -= SPEED * dt;    // slide left
