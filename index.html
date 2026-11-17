@@ -28,9 +28,6 @@
         const SPEED = 200;        // how fast the world moves left (px/sec)
         const GAP_MIN = 350;      // shortest space between chimneys 
         const GAP_MAX = 500;      // longest space between chimneys
-        let chimneys = [];        // array of chimney objects
-        let gapNeeded = 0;        // how much space we need before adding a new chimney
-        let gameOver = false;     // true when ember hits a chimney
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
         const ROOF = 250;
@@ -39,6 +36,11 @@
         const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
         const LEG_SWING = 2;     // how far each leg slides (px)
         const LEG_SPEED = 14;    // how fast the legs move
+
+        let chimneys = [];        // array of chimney objects
+        let gapNeeded = 0;        // how much space we need before adding a new chimney
+        let gameOver = false;     // true when ember hits a chimney
+        let score = 0;
 
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
@@ -80,11 +82,17 @@
                 ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
             }
             drawEmber();
+            // draw score and game over text
+            ctx.fillStyle = '#e8eef7';
+            ctx.font = '16px monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(Math.floor(score), cv.width - 12, 24);
             if (gameOver) {
                 ctx.fillStyle = '#e8eef7';
                 ctx.font = '24px monospace';
                 ctx.textAlign = 'center';
                 ctx.fillText('CRASH! Press Space to run again', cv.width / 2, cv.height / 2);
+                ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 200); // show score when game over
             }
         }
 
@@ -106,11 +114,13 @@
             ember.vy = 0;
             ember.onGround = true;
             gameOver = false;
+            score = 0;
         }
 
         function update(dt) {
             // the game's numbers change here
             if (gameOver) return;           // stop game if ember hit a chimney
+            score += SPEED * dt / 10;       // score is distance traveled
             const prevFeet = ember.y;       // where his feet were before moving
             ember.vy += GRAVITY * dt;
             ember.y += ember.vy * dt;
@@ -119,7 +129,7 @@
             for (const c of chimneys) {
                 const top = ROOF - c.h - 5;    // top of snow roof
                 const over = e.left < c.x + c.w && e.right > c.x;   // ember is over chimney
-                if (over && prevFeet <= top +1) floor = Math.min(floor, top);   // if ember was above the chimney last frame, floor is the top of the chimney
+                if (over && prevFeet <= top + 1) floor = Math.min(floor, top);   // if ember was above the chimney last frame, floor is the top of the chimney
             }
             if (ember.y > floor) {          // if ember is below the floor, put him on the floor
                 ember.y = floor;
