@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rooftop Reindeer</title>
+    <style>
+        body {
+            margin: 0;
+            background: #05060f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        canvas {
+            max-width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="game" width="800" height="300"></canvas>
+    <script>
+        // the game goes here
+        const cv = document.getElementById('game');
+        const ctx = cv.getContext('2d');
+        const ROOF = 250;
+        const ember = { x: 120, y: ROOF };
+
+        function drawEmber() {
+            const x = ember.x, y = ember.y;
+            ctx.fillStyle = '#8b5a2b';
+            ctx.fillRect(x, y - 16, 4, 16);        // back leg
+            ctx.fillRect(x + 24, y - 16, 4, 16);   // front leg
+            ctx.fillRect(x - 2, y - 30, 34, 14);   // body
+            ctx.fillRect(x + 24, y - 40, 8, 16);   // neck
+            ctx.fillRect(x + 28, y - 46, 12, 8);   // head
+
+            ctx.fillStyle = '#d8c39a';             // pale tan, like bone
+            ctx.fillRect(x + 25, y - 52, 3, 12);   // antler stem
+            ctx.fillRect(x + 18, y - 52, 10, 2);   // antler top branch, going back
+            ctx.fillRect(x + 23, y - 56, 2, 4);    // antler little tine on that branch
+            
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x - 5, y - 34, 4, 6);     // tail
+
+            ctx.fillStyle = '#ff4d4d';
+            ctx.beginPath();
+            ctx.arc(x + 41, y - 42, 4, 0, Math.PI * 2);   // nose circle
+            ctx.fill();
+        }
+
+        function draw() {
+            ctx.fillStyle = '#1b2140';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = '#2a2f4f';
+            ctx.fillRect(0, ROOF, cv.width, cv.height - ROOF);
+            // Add snow
+            ctx.fillStyle = '#e8eef7';
+            ctx.fillRect(0, ROOF, cv.width, 4);
+            drawEmber();
+        }
+
+        draw();
+    </script>
+</body>
+
+</html>
