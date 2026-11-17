@@ -29,12 +29,13 @@
         const GAP_MIN = 350;      // shortest space between chimneys 
         const GAP_MAX = 500;      // longest space between chimneys
         let chimneys = [];        // array of chimney objects
-        let gapNeeded = 0;      // how much space we need before adding a new chimney
+        let gapNeeded = 0;        // how much space we need before adding a new chimney
+        let gameOver = false;     // true when ember hits a chimney
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
         const ROOF = 250;
-        const GRAVITY = 1000;   // how hard he's pulled down
-        const JUMP = 500;       // how fast he jumps up
+        const GRAVITY = 1000;    // how hard he's pulled down
+        const JUMP = 500;        // how fast he jumps up
         const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
         const LEG_SWING = 2;     // how far each leg slides (px)
         const LEG_SPEED = 14;    // how fast the legs move
@@ -79,10 +80,37 @@
                 ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
             }
             drawEmber();
+            if (gameOver) {
+                ctx.fillStyle = '#e8eef7';
+                ctx.font = '24px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('CRASH! Press Space to run again', cv.width / 2, cv.height / 2);
+            }
+        }
+
+        function emberBox() {               // embers hit box for collision detection
+            return { left: ember.x + 2, right: ember.x + 34, top: ember.y - 30, bottom: ember.y };
+        }
+
+        function hits(c) {                  // collision detection with a chimney
+            const e = emberBox();
+            const top = ROOF - c.h;
+            return e.left < c.x + c.w && e.right > c.x &&
+                e.top < ROOF && e.bottom > top;
+        }
+
+        function reset() {
+            chimneys = [];
+            gapNeeded = 0;
+            ember.y = ROOF;
+            ember.vy = 0;
+            ember.onGround = true;
+            gameOver = false;
         }
 
         function update(dt) {
             // the game's numbers change here
+            if (gameOver) return;           // stop game if ember hit a chimney
             ember.vy += GRAVITY * dt;
             ember.y += ember.vy * dt;
             if (ember.y > ROOF) {
@@ -97,7 +125,10 @@
                 addChimney(cv.width + 10);
                 gapNeeded = GAP_MIN + Math.random() * (GAP_MAX - GAP_MIN);
             }
-            chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys  
+            chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys
+            for (const c of chimneys) {
+                if (hits(c)) gameOver = true;                 // check for collision with ember and end game if so
+            }
         }
 
         let last = performance.now();
@@ -115,6 +146,7 @@
         document.addEventListener('keydown', e => {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
+                if (gameOver) { reset(); return; }
                 if (ember.onGround) {
                     ember.vy = -JUMP;       // launch upwards
                     ember.onGround = false;
