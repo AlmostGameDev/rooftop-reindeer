@@ -28,7 +28,9 @@
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
         const ROOF = 250;
-        const ember = { x: 120, y: ROOF };
+        const GRAVITY = 1000;   // how hard he's pulled down
+        const JUMP = 500;       // how fast he jumps up
+        const ember = { x: 120, y: ROOF, vy: 0, onGround: true };
 
         function drawEmber() {
             const x = ember.x, y = ember.y;
@@ -43,7 +45,7 @@
             ctx.fillRect(x + 25, y - 52, 3, 12);   // antler stem
             ctx.fillRect(x + 18, y - 52, 10, 2);   // antler top branch, going back
             ctx.fillRect(x + 23, y - 56, 2, 4);    // antler little tine on that branch
-            
+
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(x - 5, y - 34, 4, 6);     // tail
 
@@ -64,7 +66,45 @@
             drawEmber();
         }
 
-        draw();
+        function update(dt) {
+            // the game's numbers change here
+            ember.vy += GRAVITY * dt;
+            ember.y += ember.vy * dt;
+            if (ember.y > ROOF) {
+                ember.y = ROOF;
+                ember.vy = 0;
+                ember.onGround = true;
+            }
+        }
+
+        let last = performance.now();
+
+        function frame(now) {
+            const dt = Math.min((now - last) / 1000, 0.05);
+            last = now;
+            update(dt);
+            draw();
+            requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+
+        // jump on space, up arrow, or W
+        document.addEventListener('keydown', e => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                if (ember.onGround) {
+                    ember.vy = -JUMP;       // launch upwards
+                    ember.onGround = false;
+                }
+            }
+        });
+        // hold for higher jump
+        document.addEventListener('keyup', e => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                if (ember.vy < 0) ember.vy *= 0.5;   // still rising? cut the rise in half
+            }
+        });
+
     </script>
 </body>
 
