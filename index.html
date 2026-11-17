@@ -25,6 +25,11 @@
     <canvas id="game" width="800" height="300"></canvas>
     <script>
         // the game goes here
+        const SPEED = 200;        // how fast the world moves left (px/sec)
+        const GAP_MIN = 350;      // shortest space between chimneys 
+        const GAP_MAX = 500;      // longest space between chimneys
+        let chimneys = [];        // array of chimney objects
+        let gapNeeded = 0;      // how much space we need before adding a new chimney
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
         const ROOF = 250;
@@ -33,6 +38,11 @@
         const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
         const LEG_SWING = 2;     // how far each leg slides (px)
         const LEG_SPEED = 14;    // how fast the legs move
+
+        function addChimney(x) {
+            const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
+            chimneys.push({ x: x, w: w, h: h });
+        }
 
         function drawEmber() {
             const x = ember.x, y = ember.y;
@@ -43,15 +53,12 @@
             ctx.fillRect(x - 2, y - 30, 34, 14);   // body
             ctx.fillRect(x + 24, y - 40, 8, 16);   // neck
             ctx.fillRect(x + 28, y - 46, 12, 8);   // head
-
             ctx.fillStyle = '#d8c39a';             // pale tan, like bone
             ctx.fillRect(x + 25, y - 52, 3, 12);   // antler stem
             ctx.fillRect(x + 18, y - 52, 10, 2);   // antler top branch, going back
             ctx.fillRect(x + 23, y - 56, 2, 4);    // antler little tine on that branch
-
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = '#e8eef7';
             ctx.fillRect(x - 5, y - 34, 4, 6);     // tail
-
             ctx.fillStyle = '#ff4d4d';
             ctx.beginPath();
             ctx.arc(x + 41, y - 42, 4, 0, Math.PI * 2);   // nose circle
@@ -63,9 +70,14 @@
             ctx.fillRect(0, 0, cv.width, cv.height);
             ctx.fillStyle = '#2a2f4f';
             ctx.fillRect(0, ROOF, cv.width, cv.height - ROOF);
-            // Add snow
-            ctx.fillStyle = '#e8eef7';
-            ctx.fillRect(0, ROOF, cv.width, 4);
+            ctx.fillStyle = '#e8eef7';          // snow color
+            ctx.fillRect(0, ROOF, cv.width, 4); // snow line
+            for (const c of chimneys) {
+                ctx.fillStyle = '#7a3b2e';
+                ctx.fillRect(c.x, ROOF - c.h, c.w, c.h);   // chimney
+                ctx.fillStyle = '#e8eef7';
+                ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
+            }
             drawEmber();
         }
 
@@ -79,6 +91,13 @@
                 ember.onGround = true;
             }
             if (ember.onGround) ember.legTime += dt; // leg clock only ticks when on the ground
+            for (const c of chimneys) c.x -= SPEED * dt;    // slide left
+            const lastC = chimneys[chimneys.length - 1];
+            if (!lastC || lastC.x < cv.width - gapNeeded) {
+                addChimney(cv.width + 10);
+                gapNeeded = GAP_MIN + Math.random() * (GAP_MAX - GAP_MIN);
+            }
+            chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys  
         }
 
         let last = performance.now();
