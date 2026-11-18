@@ -32,6 +32,9 @@
         const GAP_MAX = 500;      // longest space between chimneys
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
+        const dark = document.createElement('canvas');   // never added to the page
+        dark.width = cv.width; dark.height = cv.height;
+        const dctx = dark.getContext('2d');
         const ROOF = 250;
         const GRAVITY = 1000;    // how hard he's pulled down
         const JUMP = 500;        // how fast he jumps up
@@ -46,6 +49,8 @@
         let score = 0;
         let best = Number(localStorage.getItem('rooftopBest')) || 0;
         let newBest = false;
+        let noseHeld = false;
+        let noseOn = false;
 
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
@@ -73,6 +78,37 @@
             ctx.fill();
         }
 
+        function drawDark() {
+            dctx.globalCompositeOperation = 'source-over';   // normal painting
+            dctx.clearRect(0, 0, dark.width, dark.height);   // wipe last frame's dark
+            dctx.fillStyle = 'rgba(2, 3, 10, 0.75)';
+            dctx.fillRect(0, 0, dark.width, dark.height);
+            dctx.globalCompositeOperation = 'destination-out';   // now drawing = erasing
+            cutLight(ember.x + 16, ember.y - 24, 70);            // small glow around him
+            const nx = ember.x + 41, ny = ember.y - 42;          // nose position
+            if (noseOn) cutLight(nx + 100, ny - 40, 230);        // big glow around him
+            ctx.drawImage(dark, 0, 0);                           // lay it over the world
+            ctx.fillStyle = '#ff4d4d';                           // nose shine color
+            ctx.beginPath();
+            ctx.arc(nx, ny, noseOn ? 6 : 4, 0, Math.PI * 2);     // nose circle
+            ctx.fill();
+            if (noseOn) {
+                cutLight(nx, ny, 10);                         // highlight the nose
+            }
+            ctx.drawImage(dark, 0, 0);                       // lay it over the world
+        }
+
+        function cutLight(x, y, r) {
+            const g = dctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, 'rgba(0,0,0,1)');     // centre: rub out fully
+            g.addColorStop(0.6, 'rgba(0,0,0,0.8)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');     // edge: rub out nothing
+            dctx.fillStyle = g;
+            dctx.beginPath();
+            dctx.arc(x, y, r, 0, Math.PI * 2);
+            dctx.fill();
+        }
+
         function draw() {
             ctx.fillStyle = '#1b2140';
             ctx.fillRect(0, 0, cv.width, cv.height);
@@ -87,6 +123,7 @@
                 ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
             }
             drawEmber();
+            drawDark();
             // draw score and game over text
             ctx.fillStyle = '#e8eef7';
             ctx.font = '16px monospace';
@@ -132,6 +169,7 @@
         function update(dt) {
             // the game's numbers change here
             if (gameOver) return;           // stop game if ember hit a chimney
+            noseOn = noseHeld;                // turn on the nose if the player is holding the key
             speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);   // speed up the game
             score += speed * dt / 10;       // score is distance traveled
             const prevFeet = ember.y;       // where his feet were before moving
@@ -192,12 +230,14 @@
                     ember.onGround = false;
                 }
             }
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = true;
         });
         // hold for higher jump
         document.addEventListener('keyup', e => {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 if (ember.vy < 0) ember.vy *= 0.5;   // still rising? cut the rise in half
             }
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = false;
         });
 
     </script>
