@@ -41,7 +41,12 @@
         const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
         const LEG_SWING = 2;     // how far each leg slides (px)
         const LEG_SPEED = 14;    // how fast the legs move
+        const NOSE_DRAIN = 4;      // seconds of light from full
+        const NOSE_REFILL = 10;    // seconds to refill from empty
+        const NOSE_RELIGHT = 0.25; // once empty, must refill to this before it lights again
 
+        let energy = 1;            // 1 = full, 0 = empty
+        let noseLocked = false;    // true after running dry
         let speed = START_SPEED;  // how fast the world moves left (px/sec)
         let chimneys = [];        // array of chimney objects
         let gapNeeded = 0;        // how much space we need before adding a new chimney
@@ -98,6 +103,14 @@
             ctx.drawImage(dark, 0, 0);                       // lay it over the world
         }
 
+        function drawNoseBar() {
+            ctx.fillStyle = noseLocked ? '#555a70' : '#ff4d4d';   // grey while it can't relight
+            ctx.fillRect(12, 14, 100 * energy, 8);
+            ctx.strokeStyle = '#e8eef7';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(12, 14, 100, 8);                      // outline: the empty bar
+        }
+
         function cutLight(x, y, r) {
             const g = dctx.createRadialGradient(x, y, 0, x, y, r);
             g.addColorStop(0, 'rgba(0,0,0,1)');     // centre: rub out fully
@@ -124,6 +137,7 @@
             }
             drawEmber();
             drawDark();
+            drawNoseBar();
             // draw score and game over text
             ctx.fillStyle = '#e8eef7';
             ctx.font = '16px monospace';
@@ -164,12 +178,21 @@
             score = 0;
             speed = START_SPEED;
             newBest = false;
+            energy = 1;
+            noseLocked = false;
         }
 
         function update(dt) {
             // the game's numbers change here
             if (gameOver) return;           // stop game if ember hit a chimney
-            noseOn = noseHeld;                // turn on the nose if the player is holding the key
+            noseOn = noseHeld && !noseLocked;
+            if (noseOn) {
+                energy -= dt / NOSE_DRAIN;
+                if (energy <= 0) { energy = 0; noseLocked = true; noseOn = false; }
+            } else {
+                energy = Math.min(1, energy + dt / NOSE_REFILL);
+                if (energy >= NOSE_RELIGHT) noseLocked = false;
+            }
             speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);   // speed up the game
             score += speed * dt / 10;       // score is distance traveled
             const prevFeet = ember.y;       // where his feet were before moving
