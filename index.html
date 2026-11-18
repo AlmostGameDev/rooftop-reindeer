@@ -44,6 +44,8 @@
         let gapNeeded = 0;        // how much space we need before adding a new chimney
         let gameOver = false;     // true when ember hits a chimney
         let score = 0;
+        let best = Number(localStorage.getItem('rooftopBest')) || 0;
+        let newBest = false;
 
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
@@ -89,13 +91,18 @@
             ctx.fillStyle = '#e8eef7';
             ctx.font = '16px monospace';
             ctx.textAlign = 'right';
+            ctx.fillText('Best ' + best, cv.width - 12, 44);
             ctx.fillText(Math.floor(score), cv.width - 12, 24);
             if (gameOver) {
                 ctx.fillStyle = '#e8eef7';
                 ctx.font = '24px monospace';
                 ctx.textAlign = 'center';
                 ctx.fillText('CRASH! Press Space to run again', cv.width / 2, cv.height / 2);
-                ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 200); // show score when game over
+                ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 220); // show score when game over
+                if (newBest) {      // show new best message if this is a new best score
+                    ctx.fillStyle = '#ffdf5a';      // gold
+                    ctx.fillText('New best!', cv.width / 2, 180);
+                }
             }
         }
 
@@ -119,6 +126,7 @@
             gameOver = false;
             score = 0;
             speed = START_SPEED;
+            newBest = false;
         }
 
         function update(dt) {
@@ -152,7 +160,14 @@
             }
             chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys
             for (const c of chimneys) {
-                if (hits(c)) gameOver = true;                 // check for collision with ember and end game if so
+                if (hits(c)) {
+                    gameOver = true;
+                    if (Math.floor(score) > best) {
+                        best = Math.floor(score);
+                        localStorage.setItem('rooftopBest', best);
+                        newBest = true;
+                    }
+                }
             }
         }
 
