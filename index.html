@@ -86,7 +86,8 @@
         function drawDark() {
             dctx.globalCompositeOperation = 'source-over';   // normal painting
             dctx.clearRect(0, 0, dark.width, dark.height);   // wipe last frame's dark
-            dctx.fillStyle = 'rgba(2, 3, 10, 0.75)';
+            const t = (speed - START_SPEED) / (MAX_SPEED - START_SPEED);   // 0 at the start, 1 at top speed
+            dctx.fillStyle = 'rgba(2, 3, 10, ' + (0.75 + 0.12 * t) + ')';
             dctx.fillRect(0, 0, dark.width, dark.height);
             dctx.globalCompositeOperation = 'destination-out';   // now drawing = erasing
             cutLight(ember.x + 16, ember.y - 24, 70);            // small glow around him
@@ -97,10 +98,6 @@
             ctx.beginPath();
             ctx.arc(nx, ny, noseOn ? 6 : 4, 0, Math.PI * 2);     // nose circle
             ctx.fill();
-            if (noseOn) {
-                cutLight(nx, ny, 10);                         // highlight the nose
-            }
-            ctx.drawImage(dark, 0, 0);                       // lay it over the world
         }
 
         function drawNoseBar() {
