@@ -13,6 +13,8 @@
             justify-content: center;
             align-items: center;
             height: 100vh;
+            touch-action: none;
+            user-select: none;
         }
 
         canvas {
@@ -145,7 +147,7 @@
                 ctx.fillStyle = '#e8eef7';
                 ctx.font = '24px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('CRASH! Press Space to run again', cv.width / 2, cv.height / 2);
+                ctx.fillText('CRASH! Press Space or tap to run again', cv.width / 2, cv.height / 2);
                 ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 220); // show score when game over
                 if (newBest) {      // show new best message if this is a new best score
                     ctx.fillStyle = '#ffdf5a';      // gold
@@ -240,25 +242,30 @@
         }
         requestAnimationFrame(frame);
 
+        // touch cpontrols for mobile
+        function jumpPress() {
+            if (gameOver) { reset(); return; }
+            if (ember.onGround) { ember.vy = -JUMP; ember.onGround = false; }
+        }
+        function jumpRelease() {
+            if (ember.vy < 0) ember.vy *= 0.5;    // let go early = short hop
+        }
         // jump on space, up arrow, or W
         document.addEventListener('keydown', e => {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
-                if (gameOver) { reset(); return; }
-                if (ember.onGround) {
-                    ember.vy = -JUMP;       // launch upwards
-                    ember.onGround = false;
-                }
+                jumpPress();
             }
             if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = true;
         });
         // hold for higher jump
         document.addEventListener('keyup', e => {
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-                if (ember.vy < 0) ember.vy *= 0.5;   // still rising? cut the rise in half
+                jumpRelease();
             }
             if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = false;
         });
+       
 
     </script>
 </body>
