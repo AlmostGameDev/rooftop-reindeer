@@ -15,10 +15,16 @@
             height: 100vh;
             touch-action: none;
             user-select: none;
+            height: 100vh;
+            /* older browsers */
+            height: 100dvh;
+            /* the space you can really see, toolbars taken off */
+            overflow: hidden;
         }
 
         canvas {
             max-width: 100%;
+            max-height: 100dvh;
         }
     </style>
 </head>
@@ -265,7 +271,27 @@
             }
             if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = false;
         });
-       
+        // touch controls: hold left half = nose, tap right half = jump
+        let noseTouch = null;   // id of the finger holding the nose
+
+        document.addEventListener('touchstart', e => {
+            e.preventDefault();                       // no zooming or scrolling
+            for (const t of e.changedTouches) {
+                if (gameOver) { reset(); return; }    // any tap restarts
+                if (t.clientX > window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
+                else jumpPress();
+            }
+        }, { passive: false });                       // needed or preventDefault is ignored
+
+        function touchUp(e) {
+            for (const t of e.changedTouches) {
+                if (t.identifier === noseTouch) { noseTouch = null; noseHeld = false; }
+                else jumpRelease();
+            }
+        }
+        document.addEventListener('touchend', touchUp);
+        document.addEventListener('touchcancel', touchUp);
+
 
     </script>
 </body>
