@@ -60,6 +60,10 @@
         let presents = [];
         let presentGap = 300;    // px until the next present
         let gifts = 0;           // presents grabbed this run
+        const BIRD_CHANCE = 0.5;   // share of presents a bird goes for
+        const BIRD_SPEED = 220;    // px/s, on top of the world sliding
+        const BIRD_LAUNCH = 0.6;   // birds dive when their present passes this share of the screen width
+        let birds = [];
 
         let energy = 1;            // 1 = full, 0 = empty
         let noseLocked = false;    // true after running dry
@@ -81,6 +85,7 @@
         function addPresent() {
             const y = ROOF - 60 - Math.random() * 70;     // floating: you have to jump for it
             const p = { x: cv.width + 10, y: y, home: y, s: 22, carrier: null, got: false };
+            p.bird = Math.random() < BIRD_CHANCE;
             presents.push(p);
         }
 
@@ -106,6 +111,17 @@
             ctx.fillRect(p.x + mid, p.y, r, p.s);
             ctx.fillRect(p.x, p.y + mid, p.s, r);
             ctx.fillRect(p.x + mid - 3, p.y - 4, r + 6, 4);   // bow on top
+        }
+
+        function drawBird(b) {
+            const flap = Math.sin(performance.now() / 60) * 5;   // wings go up and down
+            ctx.fillStyle = '#d9dee8';                            // whitish grey: stands out at night
+            ctx.fillRect(b.x - 8, b.y - 3, 16, 7);                // body
+            ctx.fillStyle = '#b3bccb';
+            ctx.fillRect(b.x - 6, b.y - 3 - flap, 5, 3);          // wings
+            ctx.fillRect(b.x + 1, b.y - 3 - flap, 5, 3);
+            ctx.fillStyle = '#e0a030';
+            ctx.fillRect(b.x - 12, b.y - 1, 4, 2);                // beak, facing left
         }
 
         function drawEmber() {
@@ -140,6 +156,7 @@
             const nx = ember.x + 41, ny = ember.y - 42;          // nose position
             if (noseOn) cutLight(nx + 100, ny - 40, 230);        // big glow around him
             for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * 1.5);      // glow around presents
+            for (const b of birds) cutLight(b.x, b.y, 18);       // glow around birds
             ctx.drawImage(dark, 0, 0);                           // lay it over the world
             ctx.fillStyle = '#ff4d4d';                           // nose shine color
             ctx.beginPath();
@@ -180,8 +197,11 @@
                 ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
             }
             for (const p of presents) drawPresent(p);
+            for (const b of birds) drawBird(b);
             drawEmber();
             drawDark();
+            ctx.fillStyle = '#ffdf5a';
+            for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);   // drawn after the dark, so they glow
             drawNoseBar();
             // draw score and game over text
             ctx.fillStyle = '#e8eef7';
@@ -218,6 +238,7 @@
         function reset() {
             presents = []; presentGap = 300; gifts = 0;
             chimneys = [];
+            birds = [];
             gapNeeded = 0;
             ember.y = ROOF;
             ember.vy = 0;
@@ -279,14 +300,48 @@
             for (const p of presents) {
                 if (p.carrier) continue;          // a bird has it: the bird moves it
                 p.x -= speed * dt;
+                if (p.y < p.home) p.y = Math.min(p.home, p.y + 120 * dt);   // dropped ones float back down
+            }
+            for (const b of birds) {
+                b.x -= speed * dt;                       // birds slide with the world too
+                if (b.state === 'hunt') {
+                    const p = b.target;
+                    if (p.got || p.carrier) { b.state = 'leave'; continue; }   // too late, give up
+                    const dx = p.x - b.x, dy = p.y - b.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 6) { b.state = 'carry'; p.carrier = b; }           // got it
+                    else {
+                        b.x += dx / d * BIRD_SPEED * dt;
+                        b.y += dy / d * BIRD_SPEED * dt;
+                    }
+                }
+                else {
+                    b.x += (speed + 120) * dt;   // cancels the slide, then flies off right
+                    b.y -= 160 * dt;             // and up
+                }
+                if (b.state === 'carry') { b.target.x = b.x - 8; b.target.y = b.y + 6; }   // present hangs under it
+            }
+            if (noseOn) {
+                const lx = ember.x + 141, ly = ember.y - 82;   // centre of the nose light (nx + 100, ny - 40)
+                for (const b of birds) {
+                    if (b.state !== 'leave' && Math.hypot(b.x - lx, b.y - ly) < 180) {
+                        if (b.state === 'carry') b.target.carrier = null;   // drops the present
+                        b.state = 'leave';
+                    }
+                }
             }
             const eb = emberBox();
             for (const p of presents) {
                 if (!p.carrier && eb.left < p.x + p.s + GRAB_PAD && eb.right > p.x - GRAB_PAD && eb.top < p.y + p.s + GRAB_PAD && eb.bottom > p.y - GRAB_PAD) {
                     p.got = true; gifts++; score += PRESENT_POINTS;
                 }
+                if (p.bird && p.x < cv.width * BIRD_LAUNCH) {            // the bird dives in now
+                    birds.push({ x: p.x + 150, y: -30, target: p, state: 'hunt' });
+                    p.bird = false;                              // only one bird per present
+                }
             }
             presents = presents.filter(p => !p.got && p.x + p.s > 0 && p.y > -40);   // grabbed, gone left, or carried off the top
+            birds = birds.filter(b => b.y > -60 && b.x > -100 && b.x < cv.width + 300);
             for (const c of chimneys) {
                 if (hits(c)) {
                     gameOver = true;
