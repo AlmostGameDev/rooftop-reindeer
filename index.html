@@ -119,6 +119,8 @@
         let shifted = false;         // true while on the back row (skip if you added it in step 2)
         let shiftTime = 0;           // seconds left on the back row
         let leap = null;             // { from, to, t } while leaping between rows
+        let flash = 0;               // 1 = full white flash, fades to 0
+        const BACK_SCALE = 0.65;     // Ember's size on the back row (used in B)
 
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
@@ -189,7 +191,21 @@
             ctx.fillRect(o.x - 4, o.y - 4, 3, 3);            // shine
         }
 
+        function emberScale() {        // 1 at the front, BACK_SCALE at the back, sliding between during a leap
+            if (leap) {
+                const k = Math.min(1, leap.t);
+                return leap.to === BACK_ROOF ? 1 + (BACK_SCALE - 1) * k : BACK_SCALE + (1 - BACK_SCALE) * k;
+            }
+            return shifted ? BACK_SCALE : 1;
+        }
+
+        function nosePos() {           // where his nose is, at his current size
+            const sc = emberScale();
+            return { x: ember.x + 16 + 25 * sc, y: ember.y - 42 * sc, sc: sc };
+        }
+
         function startLeap(to) {
+            flash = 1;
             leap = { from: ember.y, to: to, t: 0 };
             ember.vy = 0; ember.onGround = false;
         }
@@ -222,16 +238,16 @@
             dctx.fillStyle = 'rgba(2, 3, 10, ' + (0.45 + 0.42 * t * t) + ')';
             dctx.fillRect(0, 0, dark.width, dark.height);
             dctx.globalCompositeOperation = 'destination-out';   // now drawing = erasing
-            cutLight(ember.x + 16, ember.y - 24, 70);            // small glow around him
-            const nx = ember.x + 41, ny = ember.y - 42;          // nose position
-            if (noseOn) cutLight(nx + 100, ny - 40, 230);        // big glow around him
+            const n = nosePos(), sc = n.sc, nx = n.x, ny = n.y;            // nose position, at his size
+            cutLight(ember.x + 16, ember.y - 24 * sc, 70 * sc);            // small glow around him
+            if (noseOn) cutLight(nx + 100 * sc, ny - 40 * sc, 230 * sc);   // big glow ahead
             for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * 1.5);      // glow around presents
             for (const b of birds) cutLight(b.x, b.y, 18);       // glow around birds
             if (ornament) cutLight(ornament.x, ornament.y, 30 + Math.sin(performance.now() / 150) * 8);
             ctx.drawImage(dark, 0, 0);                           // lay it over the world
             ctx.fillStyle = '#ff4d4d';                           // nose shine color
             ctx.beginPath();
-            ctx.arc(nx, ny, noseOn ? 6 : 4, 0, Math.PI * 2);     // nose circle
+            ctx.arc(nx, ny, (noseOn ? 6 : 4) * sc, 0, Math.PI * 2);   // nose circle, at his size
             ctx.fill();
         }
 
@@ -271,7 +287,13 @@
             for (const p of presents) drawPresent(p);
             for (const b of birds) drawBird(b);
             if (ornament) drawOrnament(ornament);
+            const sc = emberScale(), fx = ember.x + 16;   // fx = the middle of his feet
+            ctx.save();
+            ctx.translate(fx, ember.y);
+            ctx.scale(sc, sc);
+            ctx.translate(-fx, -ember.y);
             drawEmber();
+            ctx.restore();
             drawDark();
             ctx.fillStyle = '#ffdf5a';
             for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);   // drawn after the dark, so they glow
@@ -323,10 +345,15 @@
                     ctx.fillText('New best!', cv.width / 2, 180);
                 }
             }
+            if (flash > 0) {
+                ctx.fillStyle = 'rgba(255, 246, 200, ' + 0.85 * flash + ')';   // warm white
+                ctx.fillRect(0, 0, cv.width, cv.height);
+            }
         }
 
         function emberBox() {               // embers hit box for collision detection
-            return { left: ember.x + 2, right: ember.x + 34, top: ember.y - 30, bottom: ember.y };
+            const sc = emberScale(), fx = ember.x + 16;
+            return { left: fx - 14 * sc, right: fx + 18 * sc, top: ember.y - 30 * sc, bottom: ember.y };
         }
 
         function hits(c) {                  // collision detection with a chimney
@@ -352,7 +379,7 @@
             energy = 1;
             noseLocked = false;
             ornament = null; ornamentGap = 1200;
-            shifted = false; shiftTime = 0; leap = null;
+            shifted = false; shiftTime = 0; leap = null; flash = 0;
         }
 
         function update(dt) {
@@ -367,7 +394,7 @@
                 if (energy >= NOSE_RELIGHT) noseLocked = false;
             }
             speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);   // speed up the game
-            runTime += dt;
+            runTime += dt; flash = Math.max(0, flash - dt * 3);    // gone in a third of a second
             backX += speed * BACK_PARALLAX * dt;
             if (shifted && !leap) {
                 shiftTime -= dt;
@@ -445,9 +472,9 @@
                 if (b.state === 'carry') { b.target.x = b.x - 8; b.target.y = b.y + 6; }   // present hangs under it
             }
             if (noseOn) {
-                const lx = ember.x + 141, ly = ember.y - 82;   // centre of the nose light (nx + 100, ny - 40)
+                const n = nosePos(), lx = n.x + 100 * n.sc, ly = n.y - 40 * n.sc;   // centre of the nose light, at his size
                 for (const b of birds) {
-                    if (b.state !== 'leave' && Math.hypot(b.x - lx, b.y - ly) < 180) {
+                    if (b.state !== 'leave' && Math.hypot(b.x - lx, b.y - ly) < 180 * n.sc) {
                         if (b.state === 'carry') b.target.carrier = null;   // drops the present
                         b.state = 'leave';
                     }
