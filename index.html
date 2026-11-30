@@ -3,7 +3,11 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Rooftop Reindeer">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Rooftop Reindeer</title>
     <style>
         body {
@@ -12,25 +16,46 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            position: fixed;
+            /* Safari can't scroll or push a fixed body */
+            inset: 0;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            /* clear of the notch */
             touch-action: none;
             user-select: none;
-            height: 100vh;
-            /* older browsers */
-            height: 100dvh;
-            /* the space you can really see, toolbars taken off */
             overflow: hidden;
         }
 
         canvas {
-            max-width: 100%;
-            max-height: 100dvh;
+            /* as wide as fits, up to 1000px, never taller than the screen (8/3 = the 800x300 shape) */
+            width: min(1000px, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)), calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 8 / 3));
+            height: auto;
+        }
+
+        #turn {
+            display: none;
+        }
+
+        @media (orientation: portrait) and (pointer: coarse) {
+            #turn {
+                display: flex;
+                position: fixed;
+                inset: 0;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+                padding: 20px;
+                background: #05060f;
+                color: #e8eef7;
+                font: 20px monospace;
+            }
         }
     </style>
 </head>
 
 <body>
     <canvas id="game" width="800" height="300"></canvas>
+    <div id="turn">Turn your phone sideways to play</div>
     <script>
         // the game goes here
         const START_SPEED = 200;   // starting speed
@@ -346,7 +371,12 @@
             backX += speed * BACK_PARALLAX * dt;
             if (shifted && !leap) {
                 shiftTime -= dt;
-                if (shiftTime <= 0) { shifted = false; startLeap(ROOF); }
+                if (shiftTime <= 0) {
+                    shiftTime = 0;
+                    const clearTo = ember.x + 34 + speed * (LEAP_TIME + 0.5);   // his landing spot plus half a second of run
+                    const blocked = chimneys.some(c => c.x < clearTo && c.x + c.w > ember.x - 5);
+                    if (!blocked) { shifted = false; startLeap(ROOF); }       // wait up here until the roof below is clear
+                }
             }
             score += speed * dt / 10;       // score is distance traveled
             const prevFeet = ember.y;       // where his feet were before moving
@@ -469,7 +499,8 @@
         function frame(now) {
             const dt = Math.min((now - last) / 1000, 0.05);
             last = now;
-            update(dt);
+            const upright = window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
+            if (!upright) update(dt);    // paused while the phone is in portraite mode
             draw();
             requestAnimationFrame(frame);
         }
