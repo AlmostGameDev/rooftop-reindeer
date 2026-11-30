@@ -122,6 +122,54 @@
         let flash = 0;               // 1 = full white flash, fades to 0
         const BACK_SCALE = 0.65;     // Ember's size on the back row (used in B)
 
+        // ---- sound: made in code with Web Audio, no sound files ----
+        let audio = null;              // the sound system, made on the first tap or key (phones need a tap first)
+        let volume = null;             // master volume knob everything plugs into
+        let muted = localStorage.getItem('rooftopMute') === '1';
+        function startAudio() {
+            if (!audio) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;               // very old browser: just no sound
+                audio = new AC();
+                volume = audio.createGain();
+                volume.gain.value = muted ? 0 : 0.5;
+                volume.connect(audio.destination);
+            }
+            if (audio.state === 'suspended') audio.resume();
+        }
+        function toggleMute() {
+            muted = !muted;
+            localStorage.setItem('rooftopMute', muted ? '1' : '0');
+            if (volume) volume.gain.value = muted ? 0 : 0.5;
+        }
+        function beep(freq, time, opt = {}) {      // one note: pitch in Hz, length in seconds
+            if (!audio) return;
+            const start = audio.currentTime + (opt.wait || 0);
+            const osc = audio.createOscillator(), amp = audio.createGain();
+            osc.type = opt.wave || 'square';      // square = buzzy, triangle = soft, sine = pure
+            osc.frequency.setValueAtTime(freq, start);
+            if (opt.to) osc.frequency.exponentialRampToValueAtTime(opt.to, start + time);   // slide to another pitch
+            amp.gain.setValueAtTime(opt.loud || 0.15, start);
+            amp.gain.exponentialRampToValueAtTime(0.001, start + time);                      // fade out
+            osc.connect(amp); amp.connect(volume);
+            osc.start(start); osc.stop(start + time + 0.05);
+        }
+        function hiss(time, opt = {}) {             // a burst of noise: crashes, wings
+            if (!audio) return;
+            const start = audio.currentTime + (opt.wait || 0);
+            const buf = audio.createBuffer(1, Math.ceil(audio.sampleRate * time), audio.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;   // random = noise
+            const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), amp = audio.createGain();
+            src.buffer = buf;
+            filter.type = 'lowpass';                // only lets the low part through: thud, not static
+            filter.frequency.value = opt.pitch || 800;
+            amp.gain.setValueAtTime(opt.loud || 0.3, start);
+            amp.gain.exponentialRampToValueAtTime(0.001, start + time);
+            src.connect(filter); filter.connect(amp); amp.connect(volume);
+            src.start(start);
+        }
+
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
             chimneys.push({ x: x, w: w, h: h });
@@ -206,6 +254,8 @@
 
         function startLeap(to) {
             flash = 1;
+            const notes = to === BACK_ROOF ? [523, 659, 784, 1047] : [1047, 784, 659, 523];   // up the scale going back, down coming home
+            notes.forEach((n, i) => beep(n, 0.12, { wave: 'triangle', loud: 0.2, wait: i * 0.06 }));
             leap = { from: ember.y, to: to, t: 0 };
             ember.vy = 0; ember.onGround = false;
         }
@@ -329,6 +379,9 @@
             ctx.textAlign = 'right';
             ctx.fillText('Best ' + best, cv.width - 12, 44);
             ctx.fillText(Math.floor(score), cv.width - 12, 24);
+            ctx.font = '12px monospace';
+            ctx.fillStyle = muted ? '#7a7f99' : '#e8eef7';
+            ctx.fillText(muted ? 'Sound off (M)' : 'Sound on (M)', cv.width - 12, 62);
             if (gameOver) {
                 ctx.fillStyle = '#e8eef7';
                 ctx.font = '24px monospace';
@@ -459,7 +512,7 @@
                     if (p.got || p.carrier) { b.state = 'leave'; continue; }   // too late, give up
                     const dx = p.x - b.x, dy = p.y - b.y;
                     const d = Math.hypot(dx, dy);
-                    if (d < 6) { b.state = 'carry'; p.carrier = b; }           // got it
+                    if (d < 6) { b.state = 'carry'; p.carrier = b; beep(1800, 0.08, { wave: 'sine', to: 1300 }); beep(1800, 0.08, { wave: 'sine', to: 1300, wait: 0.1 }); }           // got it
                     else {
                         b.x += dx / d * BIRD_SPEED * dt;
                         b.y += dy / d * BIRD_SPEED * dt;
@@ -477,6 +530,7 @@
                     if (b.state !== 'leave' && Math.hypot(b.x - lx, b.y - ly) < 180 * n.sc) {
                         if (b.state === 'carry') b.target.carrier = null;   // drops the present
                         b.state = 'leave';
+                        for (let i = 0; i < 4; i++) hiss(0.04, { pitch: 3000, loud: 0.15, wait: i * 0.06 });   // wings flapping away
                     }
                 }
             }
@@ -484,6 +538,7 @@
             for (const p of presents) {
                 if (!p.carrier && eb.left < p.x + p.s + GRAB_PAD && eb.right > p.x - GRAB_PAD && eb.top < p.y + p.s + GRAB_PAD && eb.bottom > p.y - GRAB_PAD) {
                     p.got = true; gifts++; score += PRESENT_POINTS;
+                    beep(880, 0.1, { wave: 'triangle', loud: 0.2 }); beep(1320, 0.15, { wave: 'triangle', loud: 0.2, wait: 0.07 });   // ding-ding
                 }
                 if (p.bird && p.x < cv.width * BIRD_LAUNCH) {            // the bird dives in now
                     birds.push({ x: p.x + 150, y: -30, target: p, state: 'hunt' });
@@ -512,10 +567,12 @@
                 if (!shifted && !leap && hits(c)) {
                     gameOver = true;
                     crashAt = performance.now();
+                    hiss(0.35, { pitch: 500, loud: 0.5 }); beep(160, 0.3, { to: 60, loud: 0.2 });   // thud and a falling groan
                     if (Math.floor(score) > best) {
                         best = Math.floor(score);
                         localStorage.setItem('rooftopBest', best);
                         newBest = true;
+                        [523, 659, 784, 1047].forEach((n, i) => beep(n, i === 3 ? 0.45 : 0.14, { loud: 0.15, wait: 0.45 + i * 0.13 }));   // little fanfare
                     }
                 }
             }
@@ -537,14 +594,17 @@
         function jumpPress() {
             if (gameOver) { if (canRestart()) reset(); return; }
             if (leap) return;       // no jumping mid-shift
-            if (ember.onGround || ember.coyote > 0) { ember.vy = -JUMP; ember.onGround = false; ember.coyote = 0; }
+            if (ember.onGround || ember.coyote > 0) { ember.vy = -JUMP; ember.onGround = false; ember.coyote = 0; beep(300, 0.12, { to: 600 }); }
             else if (ember.airJumps > 0) { ember.vy = -JUMP * 0.85; ember.airJumps--; }
+            beep(450, 0.12, { to: 900 });
         }
         function jumpRelease() {
             if (ember.vy < 0) ember.vy *= 0.5;    // let go early = short hop
         }
         // jump on space, up arrow, or W
         document.addEventListener('keydown', e => {
+            startAudio();
+            if (e.code === 'KeyM') { toggleMute(); return; }
             if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
                 e.preventDefault();
                 jumpPress();
@@ -563,7 +623,11 @@
 
         document.addEventListener('touchstart', e => {
             e.preventDefault();                       // no zooming or scrolling
+            startAudio();                                                    // NEW: first tap turns sound on
             for (const t of e.changedTouches) {
+                const r = cv.getBoundingClientRect();                        // NEW: where the canvas is on screen
+                const cx = (t.clientX - r.left) * cv.width / r.width, cy = (t.clientY - r.top) * cv.height / r.height;   // NEW: finger in game pixels
+                if (cx > cv.width - 90 && cy < 80) { toggleMute(); continue; }   // NEW: top right corner = mute
                 if (gameOver) { if (canRestart()) reset(); return; }    // any tap restarts, after the pause
                 if (t.clientX < window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
                 else jumpPress();
@@ -577,6 +641,8 @@
             }
         }
         document.addEventListener('touchend', touchUp);
+        document.addEventListener('touchend', startAudio);   // iPhone only counts touchend or click as "the user wants sound"
+        document.addEventListener('click', startAudio);
         document.addEventListener('touchcancel', touchUp);
 
 
