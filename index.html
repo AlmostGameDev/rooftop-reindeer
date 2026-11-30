@@ -85,6 +85,9 @@
         function canRestart() { return performance.now() - crashAt > RESTART_DELAY * 1000; }
         let noseHeld = false;
         let noseOn = false;
+        const HELP_TIME = 7;          // seconds the controls show at the start of a run
+        const TOUCH = 'ontouchstart' in window;   // phone or tablet: show the touch controls
+        let runTime = 0;              // seconds since this run started
         const SHIFT_TIME = 10;       // seconds on the back row
         const LEAP_TIME = 0.5;       // seconds a leap between rows takes
         const CLEAR_TIME = 2;        // last seconds on the back row with no new chimneys: a clear landing
@@ -248,6 +251,14 @@
             ctx.fillStyle = '#ffdf5a';
             for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);   // drawn after the dark, so they glow
             drawNoseBar();
+            if (runTime < HELP_TIME && !gameOver) {
+                ctx.fillStyle = '#e8eef7';
+                ctx.font = '14px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(TOUCH ? 'Hold left: nose light    Tap right: jump (twice to double jump)'
+                    : 'Shift / X: nose light    Space / W: jump (twice to double jump)', cv.width / 2, 84);
+                ctx.fillText('Grab the gold ornament to shift to the back roofs', cv.width / 2, 104);
+            }
             if (shifted) {
                 const cx = cv.width / 2, cy = 34;
                 const warn = shiftTime < 3 && Math.floor(shiftTime * 4) % 2 === 0;   // blinks in the last 3 s
@@ -310,6 +321,7 @@
             ember.onGround = true;
             gameOver = false;
             score = 0;
+            runTime = 0;
             speed = START_SPEED;
             newBest = false;
             energy = 1;
@@ -330,6 +342,7 @@
                 if (energy >= NOSE_RELIGHT) noseLocked = false;
             }
             speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);   // speed up the game
+            runTime += dt;
             backX += speed * BACK_PARALLAX * dt;
             if (shifted && !leap) {
                 shiftTime -= dt;
@@ -346,7 +359,6 @@
                 ember.vy += GRAVITY * dt;
                 ember.y += ember.vy * dt;
                 let floor = shifted ? BACK_ROOF : ROOF;
-                if (!shifted) for (const c of chimneys) { }
                 const e = emberBox();
                 if (!shifted) for (const c of chimneys) {
                     const top = ROOF - c.h - 5;    // top of snow roof
@@ -495,7 +507,7 @@
             e.preventDefault();                       // no zooming or scrolling
             for (const t of e.changedTouches) {
                 if (gameOver) { if (canRestart()) reset(); return; }    // any tap restarts, after the pause
-                if (t.clientX > window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
+                if (t.clientX < window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
                 else jumpPress();
             }
         }, { passive: false });                       // needed or preventDefault is ignored
