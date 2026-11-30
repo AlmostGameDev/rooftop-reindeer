@@ -79,7 +79,7 @@
         const NOSE_DRAIN = 4;      // seconds of light from full
         const NOSE_REFILL = 10;    // seconds to refill from empty
         const NOSE_RELIGHT = 0.25; // once empty, must refill to this before it lights again
-        const PRESENT_GAP_MIN = 400, PRESENT_GAP_MAX = 900;   // px of run between presents
+        const PRESENT_GAP_MIN = 600, PRESENT_GAP_MAX = 1200;   // px of run between presents
         const PRESENT_POINTS = 25;
         const GRAB_PAD = 10;   // px of slack around presents when grabbing
         let presents = [];
@@ -92,7 +92,7 @@
         const BACK_ROOF = 165;       // the back row's roof line: higher up = further away
         const BACK_PARALLAX = 0.5;   // the back row slides at half speed
         let backX = 0;               // how far the back row has scrolled
-        const ORNAMENT_GAP_MIN = 2500, ORNAMENT_GAP_MAX = 4000;   // px of run between ornaments
+        const ORNAMENT_GAP_MIN = 10000, ORNAMENT_GAP_MAX = 15000;   // px of run between ornaments
         let ornament = null;         // the ornament on screen, or null
         let ornamentGap = 1200;      // px until the next ornament
 
@@ -405,10 +405,20 @@
             for (const b of birds) cutLight(b.x, b.y, 18);       // glow around birds
             if (ornament) cutLight(ornament.x, ornament.y, 30 + Math.sin(performance.now() / 150) * 8);
             ctx.drawImage(dark, 0, 0);                           // lay it over the world
-            ctx.fillStyle = '#ff4d4d';                           // nose shine color
+            if (noseOn) {                                        // red wash over everything the nose lights
+                const g = ctx.createRadialGradient(nx, ny, 0, nx, ny, 230 * sc);
+                g.addColorStop(0, 'rgba(255, 40, 40, 0.18)');
+                g.addColorStop(1, 'rgba(255, 40, 40, 0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, cv.width, cv.height);
+            }
+            ctx.shadowColor = '#ff2a2a';                         // red glow round the nose
+            ctx.shadowBlur = noseOn ? 25 : 8;
+            ctx.fillStyle = noseOn ? '#ff4d4d' : '#b31b1b';      // bright when shining, darker red when not
             ctx.beginPath();
             ctx.arc(nx, ny, (noseOn ? 6 : 4) * sc, 0, Math.PI * 2);   // nose circle, at his size
             ctx.fill();
+            ctx.shadowBlur = 0;                                  // glow off again, or everything after gets it
         }
 
         function drawNoseBar() {
@@ -664,7 +674,7 @@
             }
             presents = presents.filter(p => !p.got && p.x + p.s > 0 && p.y > -40);   // grabbed, gone left, or carried off the top
             birds = birds.filter(b => b.y > -60 && b.x > -100 && b.x < cv.width + 300);
-            ornamentGap -= speed * dt;
+            if (!shifted && !leap) ornamentGap -= speed * dt;   // only counts on the front row
             if (ornamentGap <= 0 && !ornament && !shifted && phase() >= 3) {
                 ornament = { x: cv.width + 10, y: ROOF - 90 };   // jump height, above every chimney
                 ornamentGap = ORNAMENT_GAP_MIN + Math.random() * (ORNAMENT_GAP_MAX - ORNAMENT_GAP_MIN);
