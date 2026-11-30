@@ -536,10 +536,11 @@
             return { left: fx - 14 * sc, right: fx + 18 * sc, top: ember.y - 30 * sc, bottom: ember.y };
         }
 
+        const CHIMNEY_PAD = 6;              // px shaved off each side and the top of a chimney when checking a crash: grazes are forgiven
         function hits(c) {                  // collision detection with a chimney
             const e = emberBox();
-            const top = ROOF - c.h;
-            return e.left < c.x + c.w && e.right > c.x &&
+            const top = ROOF - c.h + CHIMNEY_PAD;
+            return e.left < c.x + c.w - CHIMNEY_PAD && e.right > c.x + CHIMNEY_PAD &&
                 e.top < ROOF && e.bottom > top;
         }
 
