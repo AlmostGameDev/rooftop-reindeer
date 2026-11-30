@@ -74,6 +74,9 @@
         let score = 0;
         let best = Number(localStorage.getItem('rooftopBest')) || 0;
         let newBest = false;
+        const RESTART_DELAY = 1.5;   // seconds after a crash before a tap restarts; trying 1 to 2
+        let crashAt = 0;             // when he crashed
+        function canRestart() { return performance.now() - crashAt > RESTART_DELAY * 1000; }
         let noseHeld = false;
         let noseOn = false;
 
@@ -215,7 +218,12 @@
                 ctx.fillStyle = '#e8eef7';
                 ctx.font = '24px monospace';
                 ctx.textAlign = 'center';
-                ctx.fillText('CRASH! Press Space or tap to run again', cv.width / 2, cv.height / 2);
+                ctx.fillText('CRASH!', cv.width / 2, 120);
+                if (canRestart()) {
+                    ctx.font = '16px monospace';
+                    ctx.fillText('Press Space or tap to run again', cv.width /2, cv.height /2);
+                    ctx.font = '24px monospace';    // resets font back for score line
+                }
                 ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 220); // show score when game over
                 if (newBest) {      // show new best message if this is a new best score
                     ctx.fillStyle = '#ffdf5a';      // gold
@@ -345,6 +353,7 @@
             for (const c of chimneys) {
                 if (hits(c)) {
                     gameOver = true;
+                    crashAt = performance.now();
                     if (Math.floor(score) > best) {
                         best = Math.floor(score);
                         localStorage.setItem('rooftopBest', best);
@@ -367,7 +376,7 @@
 
         // touch cpontrols for mobile
         function jumpPress() {
-            if (gameOver) { reset(); return; }
+            if (gameOver) { if(canRestart()) reset(); return; }
             if (ember.onGround || ember.coyote > 0) { ember.vy = -JUMP; ember.onGround = false; ember.coyote = 0; }
             else if (ember.airJumps > 0) { ember.vy = -JUMP * 0.85; ember.airJumps--; }
         }
@@ -395,7 +404,7 @@
         document.addEventListener('touchstart', e => {
             e.preventDefault();                       // no zooming or scrolling
             for (const t of e.changedTouches) {
-                if (gameOver) { reset(); return; }    // any tap restarts
+                if (gameOver) { if (canRestart()) reset(); return; }    // any tap restarts, after the pause
                 if (t.clientX > window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
                 else jumpPress();
             }
