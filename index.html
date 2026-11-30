@@ -130,7 +130,7 @@
         function addPresent() {
             let y = ROOF - 60 - Math.random() * 70;     // floating: you have to jump for it
             if (shifted) y = BACK_ROOF - 50 - Math.random() * 60;   // back row: float over the back roofs
-            const p = { x: cv.width + 10, y: y, home: y, s: 22, carrier: null, got: false };
+            const p = { x: cv.width + 10, y: y, home: y, s: shifted ? 16 : 22, back: shifted, carrier: null, got: false };
             p.bird = !shifted && Math.random() < BIRD_CHANCE;       // no birds on the back row
             presents.push(p);
         }
@@ -161,9 +161,9 @@
 
         function drawPresent(p) {
             const r = Math.round(p.s / 4), mid = Math.round((p.s - r) / 2);   // ribbon width and where it sits
-            ctx.fillStyle = '#e0352b';                     // bright red box
+            ctx.fillStyle = p.back ? '#1d6b3a' : '#e0352b';     // dark green at the back, bright red at the front
             ctx.fillRect(p.x, p.y, p.s, p.s);
-            ctx.fillStyle = '#ffdf5a';                     // gold ribbon
+            ctx.fillStyle = p.back ? '#a08a3c' : '#ffdf5a';     // dull gold at the back, gold at the front
             ctx.fillRect(p.x + mid, p.y, r, p.s);
             ctx.fillRect(p.x, p.y + mid, p.s, r);
             ctx.fillRect(p.x + mid - 3, p.y - 4, r + 6, 4);   // bow on top
@@ -241,7 +241,7 @@
             const n = nosePos(), sc = n.sc, nx = n.x, ny = n.y;            // nose position, at his size
             cutLight(ember.x + 16, ember.y - 24 * sc, 70 * sc);            // small glow around him
             if (noseOn) cutLight(nx + 100 * sc, ny - 40 * sc, 230 * sc);   // big glow ahead
-            for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * 1.5);      // glow around presents
+            for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * (p.back ? 0.9 : 1.5));      // back ones glow less
             for (const b of birds) cutLight(b.x, b.y, 18);       // glow around birds
             if (ornament) cutLight(ornament.x, ornament.y, 30 + Math.sin(performance.now() / 150) * 8);
             ctx.drawImage(dark, 0, 0);                           // lay it over the world
