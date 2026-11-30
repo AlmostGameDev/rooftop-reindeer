@@ -122,6 +122,31 @@
         let flash = 0;               // 1 = full white flash, fades to 0
         const BACK_SCALE = 0.65;     // Ember's size on the back row (used in B)
 
+        // ---- snow: flakes drift down and get swept left as he runs ----
+        const SNOW_COUNT = 70;
+        const snow = [];
+        for (let i = 0; i < SNOW_COUNT; i++) {
+            snow.push({
+                x: Math.random() * cv.width, y: Math.random() * cv.height,
+                size: 1 + Math.floor(Math.random() * 3),    // 1 to 3 px: small ones look further away
+                fall: 15 + Math.random() * 25,              // px per second downward
+                wobble: Math.random() * Math.PI * 2
+            });     // so they don't all sway together
+        }
+        function updateSnow(dt) {
+            for (const f of snow) {
+                f.y += f.fall * dt;
+                f.x += Math.sin(f.y / 25 + f.wobble) * 12 * dt;              // gentle sway
+                if (!gameOver) f.x -= speed * 0.12 * f.size * dt;           // bigger (nearer) flakes sweep past faster
+                if (f.y > cv.height) { f.y = -4; f.x = Math.random() * cv.width; }   // back to the top
+                if (f.x < -4) f.x += cv.width + 8;                          // wrap round
+                if (f.x > cv.width + 4) f.x -= cv.width + 8;
+            }
+        }
+        function drawSnow() {
+            ctx.fillStyle = '#e8eef7';
+            for (const f of snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+        }
         // ---- sound: made in code with Web Audio, no sound files ----
         let audio = null;              // the sound system, made on the first tap or key (phones need a tap first)
         let volume = null;             // master volume knob everything plugs into
@@ -134,9 +159,52 @@
                 volume = audio.createGain();
                 volume.gain.value = muted ? 0 : 0.5;
                 volume.connect(audio.destination);
+                startMusic();
             }
             if (audio.state === 'suspended') audio.resume();
         }
+
+        // ---- music: a tiny player that loops two parts. You write the notes. ----
+        const MUSIC_BPM = 112;          // beats per minute at the start of a run
+        const MUSIC_SPEEDUP = 0.15;     // up to 15% faster at top speed
+        // Each note is [name, beats]. Names like 'C4' (middle C), 'F#4', 'Bb3'. '-' is a rest.
+        const MELODY = [
+            ['C4', 1], ['D4', 1], ['E4', 1], ['F4', 1], ['G4', 1], ['A4', 1], ['B4', 1], ['C5', 1],
+            ['-', 2], ['C5', 1], ['G4', 1], ['E4', 2], ['C4', 2]
+        ];
+        const BASS = [
+            ['C3', 2], ['G2', 2], ['C3', 2], ['G2', 2], ['C3', 2], ['G2', 2], ['C3', 4]
+        ];
+        function hz(name) {             // 'A4' -> 440, each step up the keyboard is x 1.0595
+            const steps = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };   // distance from A, in half steps
+            let n = steps[name[0]], i = 1;
+            if (name[i] === '#') { n++; i++; } else if (name[i] === 'b') { n--; i++; }
+            const octave = Number(name.slice(i));
+            return 440 * Math.pow(2, (n + (octave - 4) * 12) / 12);
+        }
+        let music = null;               // the two parts and where each is up to, once it starts
+        function startMusic() {
+            const t = audio.currentTime + 0.1;
+            music = [
+                { notes: MELODY, i: 0, at: t, wave: 'square', loud: 0.06 },
+                { notes: BASS, i: 0, at: t, wave: 'triangle', loud: 0.12 }
+            ];
+        }
+        function playMusic() {          // every frame: books the next notes a moment ahead, so timing stays steady
+            if (!music) return;
+            const run = (speed - START_SPEED) / (MAX_SPEED - START_SPEED);       // 0 to 1
+            const beat = 60 / (MUSIC_BPM * (1 + MUSIC_SPEEDUP * run));             // seconds per beat
+            for (const part of music) {
+                if (part.at < audio.currentTime) part.at = audio.currentTime + 0.05;   // tab was hidden: don't play a pile of old notes
+                while (part.at < audio.currentTime + 0.2) {
+                    const [name, beats] = part.notes[part.i];
+                    if (name !== '-') beep(hz(name), beats * beat * 0.9, { wave: part.wave, loud: part.loud, wait: part.at - audio.currentTime });
+                    part.at += beats * beat;
+                    part.i = (part.i + 1) % part.notes.length;   // back to the start at the end: it loops
+                }
+            }
+        }
+
         function toggleMute() {
             muted = !muted;
             localStorage.setItem('rooftopMute', muted ? '1' : '0');
@@ -344,6 +412,7 @@
             ctx.translate(-fx, -ember.y);
             drawEmber();
             ctx.restore();
+            drawSnow();
             drawDark();
             ctx.fillStyle = '#ffdf5a';
             for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);   // drawn after the dark, so they glow
@@ -584,8 +653,9 @@
             const dt = Math.min((now - last) / 1000, 0.05);
             last = now;
             const upright = window.matchMedia('(orientation: portrait) and (pointer: coarse)').matches;
-            if (!upright) update(dt);    // paused while the phone is in portraite mode
+            if (!upright) { update(dt); updateSnow(dt); }   // paused while the phone is in portraite mode
             draw();
+            playMusic();
             requestAnimationFrame(frame);
         }
         requestAnimationFrame(frame);
