@@ -46,12 +46,20 @@
         const ROOF = 250;
         const GRAVITY = 1000;    // how hard he's pulled down
         const JUMP = 500;        // how fast he jumps up
-        const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0 };
+        const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0, coyote: 0, airJumps: 0 };
+        const COYOTE = 0.1;      // seconds after leaving a ledge you can still jump
+        const AIR_JUMPS = 1;      // jumps allowed in the air
         const LEG_SWING = 2;     // how far each leg slides (px)
         const LEG_SPEED = 14;    // how fast the legs move
         const NOSE_DRAIN = 4;      // seconds of light from full
         const NOSE_REFILL = 10;    // seconds to refill from empty
         const NOSE_RELIGHT = 0.25; // once empty, must refill to this before it lights again
+        const PRESENT_GAP_MIN = 400, PRESENT_GAP_MAX = 900;   // px of run between presents
+        const PRESENT_POINTS = 25;
+        const GRAB_PAD = 10;   // px of slack around presents when grabbing
+        let presents = [];
+        let presentGap = 300;    // px until the next present
+        let gifts = 0;           // presents grabbed this run
 
         let energy = 1;            // 1 = full, 0 = empty
         let noseLocked = false;    // true after running dry
@@ -68,6 +76,36 @@
         function addChimney(x) {
             const w = 24 + Math.random() * 16, h = 30 + Math.random() * 25;     // 24 to 40 wide and 30 to 55 tall
             chimneys.push({ x: x, w: w, h: h });
+        }
+
+        function addPresent() {
+            const y = ROOF - 60 - Math.random() * 70;     // floating: you have to jump for it
+            const p = { x: cv.width + 10, y: y, home: y, s: 22, carrier: null, got: false };
+            presents.push(p);
+        }
+
+        function keepPresentsClear() {
+            for (const p of presents) {
+                if (p.carrier) continue;                       // a bird has it
+                for (const c of chimneys) {
+                    const top = ROOF - c.h - 5;                // top of the snow cap
+                    const over = p.x < c.x + c.w + 10 && p.x + p.s > c.x - 10;   // over it, with 10 px of room
+                    if (over && p.home > top - p.s - 15) {
+                        p.home = top - p.s - 15;               // float 15 px above the cap
+                        if (p.y > p.home) p.y = p.home;
+                    }
+                }
+            }
+        }
+
+        function drawPresent(p) {
+            const r = Math.round(p.s / 4), mid = Math.round((p.s - r) / 2);   // ribbon width and where it sits
+            ctx.fillStyle = '#e0352b';                     // bright red box
+            ctx.fillRect(p.x, p.y, p.s, p.s);
+            ctx.fillStyle = '#ffdf5a';                     // gold ribbon
+            ctx.fillRect(p.x + mid, p.y, r, p.s);
+            ctx.fillRect(p.x, p.y + mid, p.s, r);
+            ctx.fillRect(p.x + mid - 3, p.y - 4, r + 6, 4);   // bow on top
         }
 
         function drawEmber() {
@@ -101,6 +139,7 @@
             cutLight(ember.x + 16, ember.y - 24, 70);            // small glow around him
             const nx = ember.x + 41, ny = ember.y - 42;          // nose position
             if (noseOn) cutLight(nx + 100, ny - 40, 230);        // big glow around him
+            for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * 1.5);      // glow around presents
             ctx.drawImage(dark, 0, 0);                           // lay it over the world
             ctx.fillStyle = '#ff4d4d';                           // nose shine color
             ctx.beginPath();
@@ -140,12 +179,15 @@
                 ctx.fillStyle = '#e8eef7';
                 ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
             }
+            for (const p of presents) drawPresent(p);
             drawEmber();
             drawDark();
             drawNoseBar();
             // draw score and game over text
             ctx.fillStyle = '#e8eef7';
             ctx.font = '16px monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText('Gifts ' + gifts, 12, 44);
             ctx.textAlign = 'right';
             ctx.fillText('Best ' + best, cv.width - 12, 44);
             ctx.fillText(Math.floor(score), cv.width - 12, 24);
@@ -174,6 +216,7 @@
         }
 
         function reset() {
+            presents = []; presentGap = 300; gifts = 0;
             chimneys = [];
             gapNeeded = 0;
             ember.y = ROOF;
@@ -217,6 +260,8 @@
             } else {
                 ember.onGround = false;
             }
+            if (ember.onGround) { ember.coyote = COYOTE; ember.airJumps = AIR_JUMPS; }
+            else ember.coyote -= dt;
             if (ember.onGround) ember.legTime += dt * speed / START_SPEED;   // move legs faster as speed increases
             for (const c of chimneys) c.x -= speed * dt;    // slide left
             const lastC = chimneys[chimneys.length - 1];
@@ -225,6 +270,23 @@
                 gapNeeded = GAP_MIN + Math.random() * (GAP_MAX - GAP_MIN);
             }
             chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys
+            presentGap -= speed * dt;
+            if (presentGap <= 0) {
+                addPresent();
+                presentGap = PRESENT_GAP_MIN + Math.random() * (PRESENT_GAP_MAX - PRESENT_GAP_MIN);
+            }
+            keepPresentsClear();
+            for (const p of presents) {
+                if (p.carrier) continue;          // a bird has it: the bird moves it
+                p.x -= speed * dt;
+            }
+            const eb = emberBox();
+            for (const p of presents) {
+                if (!p.carrier && eb.left < p.x + p.s + GRAB_PAD && eb.right > p.x - GRAB_PAD && eb.top < p.y + p.s + GRAB_PAD && eb.bottom > p.y - GRAB_PAD) {
+                    p.got = true; gifts++; score += PRESENT_POINTS;
+                }
+            }
+            presents = presents.filter(p => !p.got && p.x + p.s > 0 && p.y > -40);   // grabbed, gone left, or carried off the top
             for (const c of chimneys) {
                 if (hits(c)) {
                     gameOver = true;
@@ -251,7 +313,8 @@
         // touch cpontrols for mobile
         function jumpPress() {
             if (gameOver) { reset(); return; }
-            if (ember.onGround) { ember.vy = -JUMP; ember.onGround = false; }
+            if (ember.onGround || ember.coyote > 0) { ember.vy = -JUMP; ember.onGround = false; ember.coyote = 0; }
+            else if (ember.airJumps > 0) { ember.vy = -JUMP * 0.85; ember.airJumps--; }
         }
         function jumpRelease() {
             if (ember.vy < 0) ember.vy *= 0.5;    // let go early = short hop
