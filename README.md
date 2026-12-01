@@ -35,6 +35,6 @@ It's a single `index.html` with no build step and no dependencies. Download it a
 
 ## Credits
 
-Design, code, art and music by Ryan Archer (AlmostGameDev).
+Design, code, art and music by Ryan (AlmostGameDev).
 The tune is the public-domain carol "Up on the Housetop", entered by hand.
 
