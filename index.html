@@ -17,10 +17,8 @@
             justify-content: center;
             align-items: center;
             position: fixed;
-            /* Safari can't scroll or push a fixed body */
             inset: 0;
             padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-            /* clear of the notch */
             touch-action: none;
             user-select: none;
             overflow: hidden;
@@ -57,37 +55,36 @@
     <canvas id="game" width="800" height="300"></canvas>
     <div id="turn">Turn your phone sideways to play</div>
     <script>
-        // the game goes here
-        const START_SPEED = 200;   // starting speed
-        const SPEED_GAIN = 5;     // how much faster the game gets each second
-        const MAX_SPEED = 600;       // fastest the game can get
-        const GAP_MIN = 350;      // shortest space between chimneys 
-        const GAP_MAX = 500;      // longest space between chimneys
+        const START_SPEED = 200;    // starting speed
+        const SPEED_GAIN = 5;       // how much faster the game gets each second
+        const MAX_SPEED = 600;      // fastest the game can get
+        const GAP_MIN = 350;        // shortest space between chimneys 
+        const GAP_MAX = 500;        // longest space between chimneys
         const cv = document.getElementById('game');
         const ctx = cv.getContext('2d');
         const dark = document.createElement('canvas');   // never added to the page
         dark.width = cv.width; dark.height = cv.height;
         const dctx = dark.getContext('2d');
         const ROOF = 250;
-        const GRAVITY = 1000;    // how hard he's pulled down
-        const JUMP = 500;        // how fast he jumps up
+        const GRAVITY = 1000;        // how hard he's pulled down
+        const JUMP = 500;            // how fast he jumps up
         const ember = { x: 120, y: ROOF, vy: 0, onGround: true, legTime: 0, coyote: 0, airJumps: 0 };
-        const COYOTE = 0.1;      // seconds after leaving a ledge you can still jump
-        const AIR_JUMPS = 1;      // jumps allowed in the air
-        const LEG_SWING = 2;     // how far each leg slides (px)
-        const LEG_SPEED = 14;    // how fast the legs move
-        const NOSE_DRAIN = 4;      // seconds of light from full
-        const NOSE_REFILL = 10;    // seconds to refill from empty
-        const NOSE_RELIGHT = 0.25; // once empty, must refill to this before it lights again
+        const COYOTE = 0.1;          // seconds after leaving a ledge you can still jump
+        const AIR_JUMPS = 1;         // jumps allowed in the air
+        const LEG_SWING = 2;         // how far each leg slides (px)
+        const LEG_SPEED = 14;        // how fast the legs move
+        const NOSE_DRAIN = 4;        // seconds of light from full
+        const NOSE_REFILL = 10;      // seconds to refill from empty
+        const NOSE_RELIGHT = 0.25;   // once empty, must refill to this before it lights again
         const PRESENT_GAP_MIN = 600, PRESENT_GAP_MAX = 1200;   // px of run between presents
         const PRESENT_POINTS = 25;
-        const GRAB_PAD = 10;   // px of slack around presents when grabbing
+        const GRAB_PAD = 10;         // px of slack around presents when grabbing
         let presents = [];
-        let presentGap = 300;    // px until the next present
-        let gifts = 0;           // presents grabbed this run
-        const BIRD_CHANCE = 0.5;   // share of presents a bird goes for
-        const BIRD_SPEED = 220;    // px/s, on top of the world sliding
-        const BIRD_LAUNCH = 0.6;   // birds dive when their present passes this share of the screen width
+        let presentGap = 300;        // px until the next present
+        let gifts = 0;               // presents collected this run
+        const BIRD_CHANCE = 0.5;     // share of presents a bird goes for
+        const BIRD_SPEED = 220;      // px/s, on top of the world sliding
+        const BIRD_LAUNCH = 0.6;     // birds dive when their present passes this share of the screen width
         let birds = [];
         const BACK_ROOF = 165;       // the back row's roof line: higher up = further away
         const BACK_PARALLAX = 0.5;   // the back row slides at half speed
@@ -96,16 +93,16 @@
         let ornament = null;         // the ornament on screen, or null
         let ornamentGap = 1200;      // px until the next ornament
 
-        let energy = 1;            // 1 = full, 0 = empty
-        let noseLocked = false;    // true after running dry
-        let speed = START_SPEED;  // how fast the world moves left (px/sec)
-        let chimneys = [];        // array of chimney objects
-        let gapNeeded = 0;        // how much space we need before adding a new chimney
-        let gameOver = false;     // true when ember hits a chimney
+        let energy = 1;              // 1 = full, 0 = empty
+        let noseLocked = false;      // true after running dry
+        let speed = START_SPEED;     // how fast the world moves left (px/sec)
+        let chimneys = [];           // array of chimney objects
+        let gapNeeded = 0;           // how much space needed before adding a new chimney
+        let gameOver = false;        // true when ember hits a chimney
         let score = 0;
         let best = Number(localStorage.getItem('rooftopBest')) || 0;
         let newBest = false;
-        const RESTART_DELAY = 1.5;   // seconds after a crash before a tap restarts; trying 1 to 2
+        const RESTART_DELAY = 1.5;   // seconds after a crash before a tap restarts
         let crashAt = 0;             // when he crashed
         function canRestart() { return performance.now() - crashAt > RESTART_DELAY * 1000; }
         let noseHeld = false;
@@ -126,14 +123,14 @@
             while (i + 1 < PHASES.length && runTime >= PHASES[i + 1].at) i++;
             return i;
         }
-        const SHIFT_TIME = 10;       // seconds on the back row
-        const LEAP_TIME = 0.5;       // seconds a leap between rows takes
-        const CLEAR_TIME = 2;        // last seconds on the back row with no new chimneys: a clear landing
-        let shifted = false;         // true while on the back row (skip if you added it in step 2)
-        let shiftTime = 0;           // seconds left on the back row
-        let leap = null;             // { from, to, t } while leaping between rows
-        let flash = 0;               // 1 = full white flash, fades to 0
-        const BACK_SCALE = 0.65;     // Ember's size on the back row (used in B)
+        const SHIFT_TIME = 10;        // seconds on the back row
+        const LEAP_TIME = 0.5;        // seconds a leap between rows takes
+        const CLEAR_TIME = 2;         // assures clear landing by checking last seconds on the back row with no new chimneys
+        let shifted = false;          // true while on the back row
+        let shiftTime = 0;            // seconds left on the back row
+        let leap = null;              // { from, to, t } while leaping between rows
+        let flash = 0;                // 1 = full white flash, fades to 0
+        const BACK_SCALE = 0.65;      // Ember's size on the back row
 
         // ---- snow: flakes drift down and get swept left as he runs ----
         const SNOW_COUNT = 70;
@@ -161,8 +158,8 @@
             for (const f of snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
         }
         // ---- sound: made in code with Web Audio, no sound files ----
-        let audio = null;              // the sound system, made on the first tap or key (phones need a tap first)
-        let volume = null;             // master volume knob everything plugs into
+        let audio = null;                // the sound system, made on the first tap or key (phones need a tap first)
+        let volume = null;               // master volume knob everything plugs into
         let muted = localStorage.getItem('rooftopMute') === '1';
         function startAudio() {
             if (!audio) {
@@ -177,10 +174,9 @@
             if (audio.state === 'suspended') audio.resume();
         }
 
-        // ---- music: a tiny player that loops two parts. You write the notes. ----
+        // ---- music player code ----
         const MUSIC_BPM = 112;          // beats per minute at the start of a run
         const MUSIC_SPEEDUP = 0.15;     // up to 15% faster at top speed
-        // Each note is [name, beats]. Names like 'C4' (middle C), 'F#4', 'Bb3'. '-' is a rest.
         const MELODY = [   // "Up on the Housetop" (Hanby, 1864, public domain), in G; one bar per line
             ['D5', 1], ['D5', 0.5], ['E5', 0.5], ['D5', 1], ['B4', 0.5], ['A4', 0.5],
             ['G4', 1], ['B4', 1], ['D5', 2],
@@ -217,8 +213,8 @@
             ['G2', 1], ['D2', 1], ['G2', 1], ['D2', 1],
             ['D2', 1], ['A2', 1], ['G2', 1], ['D2', 1]
         ];
-        function hz(name) {             // 'A4' -> 440, each step up the keyboard is x 1.0595
-            const steps = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };   // distance from A, in half steps
+        function hz(name) {
+            const steps = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
             let n = steps[name[0]], i = 1;
             if (name[i] === '#') { n++; i++; } else if (name[i] === 'b') { n--; i++; }
             const octave = Number(name.slice(i));
@@ -235,7 +231,7 @@
         function playMusic() {          // every frame: books the next notes a moment ahead, so timing stays steady
             if (!music) return;
             const run = (speed - START_SPEED) / (MAX_SPEED - START_SPEED);       // 0 to 1
-            const beat = 60 / (MUSIC_BPM * (1 + MUSIC_SPEEDUP * run));             // seconds per beat
+            const beat = 60 / (MUSIC_BPM * (1 + MUSIC_SPEEDUP * run));           // seconds per beat
             for (const part of music) {
                 if (part.at < audio.currentTime) part.at = audio.currentTime + 0.05;   // tab was hidden: don't play a pile of old notes
                 while (part.at < audio.currentTime + 0.2) {
@@ -295,12 +291,12 @@
 
         function keepPresentsClear() {
             for (const p of presents) {
-                if (p.carrier) continue;                       // a bird has it
+                if (p.carrier) continue;                   // a bird has it
                 for (const c of chimneys) {
-                    const top = ROOF - c.h - 5;                // top of the snow cap
+                    const top = ROOF - c.h - 5;            // top of the snow cap
                     const over = p.x < c.x + c.w + 10 && p.x + p.s > c.x - 10;   // over it, with 10 px of room
                     if (over && p.home > top - p.s - 15) {
-                        p.home = top - p.s - 15;               // float 15 px above the cap
+                        p.home = top - p.s - 15;           // float 15 px above the cap
                         if (p.y > p.home) p.y = p.home;
                     }
                 }
@@ -324,29 +320,29 @@
             ctx.fillStyle = p.back ? '#a08a3c' : '#ffdf5a';     // dull gold at the back, gold at the front
             ctx.fillRect(p.x + mid, p.y, r, p.s);
             ctx.fillRect(p.x, p.y + mid, p.s, r);
-            ctx.fillRect(p.x + mid - 3, p.y - 4, r + 6, 4);   // bow on top
+            ctx.fillRect(p.x + mid - 3, p.y - 4, r + 6, 4);     // bow on top
         }
 
         function drawBird(b) {
             const flap = Math.sin(performance.now() / 60) * 5;   // wings go up and down
-            ctx.fillStyle = '#d9dee8';                            // whitish grey: stands out at night
-            ctx.fillRect(b.x - 8, b.y - 3, 16, 7);                // body
+            ctx.fillStyle = '#d9dee8';                           // whitish grey: stands out at night
+            ctx.fillRect(b.x - 8, b.y - 3, 16, 7);               // body
             ctx.fillStyle = '#b3bccb';
-            ctx.fillRect(b.x - 6, b.y - 3 - flap, 5, 3);          // wings
+            ctx.fillRect(b.x - 6, b.y - 3 - flap, 5, 3);         // wings
             ctx.fillRect(b.x + 1, b.y - 3 - flap, 5, 3);
             ctx.fillStyle = '#e0a030';
-            ctx.fillRect(b.x - 12, b.y - 1, 4, 2);                // beak, facing left
+            ctx.fillRect(b.x - 12, b.y - 1, 4, 2);               // beak, facing left
         }
 
         function drawOrnament(o) {
-            ctx.fillStyle = '#ffd23f';                       // gold ball
+            ctx.fillStyle = '#ffd23f';                          // gold ball
             ctx.beginPath();
             ctx.arc(o.x, o.y, 9, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = '#c0c6d4';
-            ctx.fillRect(o.x - 3, o.y - 13, 6, 4);           // silver cap
+            ctx.fillRect(o.x - 3, o.y - 13, 6, 4);              // silver cap
             ctx.fillStyle = '#fff6c8';
-            ctx.fillRect(o.x - 4, o.y - 4, 3, 3);            // shine
+            ctx.fillRect(o.x - 4, o.y - 4, 3, 3);               // shine
         }
 
         function emberScale() {        // 1 at the front, BACK_SCALE at the back, sliding between during a leap
@@ -376,18 +372,18 @@
             ctx.fillStyle = '#8b5a2b';
             ctx.fillRect(x - swing, y - 16, 4, 16);        // back leg
             ctx.fillRect(x + 24 + swing, y - 16, 4, 16);   // front leg
-            ctx.fillRect(x - 2, y - 30, 34, 14);   // body
-            ctx.fillRect(x + 24, y - 40, 8, 16);   // neck
-            ctx.fillRect(x + 28, y - 46, 12, 8);   // head
-            ctx.fillStyle = '#d8c39a';             // pale tan, like bone
-            ctx.fillRect(x + 25, y - 52, 3, 12);   // antler stem
-            ctx.fillRect(x + 18, y - 52, 10, 2);   // antler top branch, going back
-            ctx.fillRect(x + 23, y - 56, 2, 4);    // antler little tine on that branch
-            ctx.fillStyle = '#e8eef7';
-            ctx.fillRect(x - 5, y - 34, 4, 6);     // tail
-            ctx.fillStyle = '#ff4d4d';
+            ctx.fillRect(x - 2, y - 30, 34, 14);           // body
+            ctx.fillRect(x + 24, y - 40, 8, 16);           // neck
+            ctx.fillRect(x + 28, y - 46, 12, 8);           // head
+            ctx.fillStyle = '#d8c39a';                     // pale tan/brownish
+            ctx.fillRect(x + 25, y - 52, 3, 12);           // antler stem
+            ctx.fillRect(x + 18, y - 52, 10, 2);           // antler top branch, going back
+            ctx.fillRect(x + 23, y - 56, 2, 4);            // antler little thin on that branch
+            ctx.fillStyle = '#e8eef7';                     // white
+            ctx.fillRect(x - 5, y - 34, 4, 6);             // tail
+            ctx.fillStyle = '#ff4d4d';                     // red
             ctx.beginPath();
-            ctx.arc(x + 41, y - 42, 4, 0, Math.PI * 2);   // nose circle
+            ctx.arc(x + 41, y - 42, 4, 0, Math.PI * 2);    // nose circle
             ctx.fill();
         }
 
@@ -397,43 +393,43 @@
             const t = (speed - START_SPEED) / (MAX_SPEED - START_SPEED);   // 0 at the start, 1 at top speed
             dctx.fillStyle = 'rgba(2, 3, 10, ' + (0.45 + 0.42 * t * t) + ')';
             dctx.fillRect(0, 0, dark.width, dark.height);
-            dctx.globalCompositeOperation = 'destination-out';   // now drawing = erasing
+            dctx.globalCompositeOperation = 'destination-out';             // now drawing = erasing
             const n = nosePos(), sc = n.sc, nx = n.x, ny = n.y;            // nose position, at his size
             cutLight(ember.x + 16, ember.y - 24 * sc, 70 * sc);            // small glow around him
             if (noseOn) cutLight(nx + 100 * sc, ny - 40 * sc, 230 * sc);   // big glow ahead
             for (const p of presents) cutLight(p.x + p.s / 2, p.y + p.s / 2, p.s * (p.back ? 0.9 : 1.5));      // back ones glow less
-            for (const b of birds) cutLight(b.x, b.y, 18);       // glow around birds
+            for (const b of birds) cutLight(b.x, b.y, 18);                 // glow around birds
             if (ornament) cutLight(ornament.x, ornament.y, 30 + Math.sin(performance.now() / 150) * 8);
-            ctx.drawImage(dark, 0, 0);                           // lay it over the world
-            if (noseOn) {                                        // red wash over everything the nose lights
+            ctx.drawImage(dark, 0, 0);                                     // lay it over the world
+            if (noseOn) {                                                  // red wash over everything the nose lights
                 const g = ctx.createRadialGradient(nx, ny, 0, nx, ny, 230 * sc);
                 g.addColorStop(0, 'rgba(255, 40, 40, 0.18)');
                 g.addColorStop(1, 'rgba(255, 40, 40, 0)');
                 ctx.fillStyle = g;
                 ctx.fillRect(0, 0, cv.width, cv.height);
             }
-            ctx.shadowColor = '#ff2a2a';                         // red glow round the nose
+            ctx.shadowColor = '#ff2a2a';                                   // red glow round the nose
             ctx.shadowBlur = noseOn ? 25 : 8;
-            ctx.fillStyle = noseOn ? '#ff4d4d' : '#b31b1b';      // bright when shining, darker red when not
+            ctx.fillStyle = noseOn ? '#ff4d4d' : '#b31b1b';                // bright when shining, darker red when not
             ctx.beginPath();
-            ctx.arc(nx, ny, (noseOn ? 6 : 4) * sc, 0, Math.PI * 2);   // nose circle, at his size
+            ctx.arc(nx, ny, (noseOn ? 6 : 4) * sc, 0, Math.PI * 2);        // nose circle, at his size
             ctx.fill();
-            ctx.shadowBlur = 0;                                  // glow off again, or everything after gets it
+            ctx.shadowBlur = 0;                                            // glow off again, or everything after gets it
         }
 
         function drawNoseBar() {
-            ctx.fillStyle = noseLocked ? '#555a70' : '#ff4d4d';   // grey while it can't relight
+            ctx.fillStyle = noseLocked ? '#555a70' : '#ff4d4d';            // grey while it can't relight
             ctx.fillRect(12, 14, 100 * energy, 8);
             ctx.strokeStyle = '#e8eef7';
             ctx.lineWidth = 1;
-            ctx.strokeRect(12, 14, 100, 8);                      // outline: the empty bar
+            ctx.strokeRect(12, 14, 100, 8);                                // outline: the empty bar
         }
 
         function cutLight(x, y, r) {
             const g = dctx.createRadialGradient(x, y, 0, x, y, r);
-            g.addColorStop(0, 'rgba(0,0,0,1)');     // centre: rub out fully
+            g.addColorStop(0, 'rgba(0,0,0,1)');                            // centre: rub out fully
             g.addColorStop(0.6, 'rgba(0,0,0,0.8)');
-            g.addColorStop(1, 'rgba(0,0,0,0)');     // edge: rub out nothing
+            g.addColorStop(1, 'rgba(0,0,0,0)');                            // edge: rub out nothing
             dctx.fillStyle = g;
             dctx.beginPath();
             dctx.arc(x, y, r, 0, Math.PI * 2);
@@ -446,18 +442,18 @@
             drawBackRow();
             ctx.fillStyle = '#2a2f4f';
             ctx.fillRect(0, ROOF, cv.width, cv.height - ROOF);
-            ctx.fillStyle = '#e8eef7';          // snow color
-            ctx.fillRect(0, ROOF, cv.width, 4); // snow line
+            ctx.fillStyle = '#e8eef7';                                      // snow color
+            ctx.fillRect(0, ROOF, cv.width, 4);                             // snow line
             for (const c of chimneys) {
                 ctx.fillStyle = '#7a3b2e';
-                ctx.fillRect(c.x, ROOF - c.h, c.w, c.h);   // chimney
+                ctx.fillRect(c.x, ROOF - c.h, c.w, c.h);                    // chimney
                 ctx.fillStyle = '#e8eef7';
-                ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5); // snow on top
+                ctx.fillRect(c.x - 3, ROOF - c.h - 5, c.w + 6, 5);          // snow on top
             }
             for (const p of presents) drawPresent(p);
             for (const b of birds) drawBird(b);
             if (ornament) drawOrnament(ornament);
-            const sc = emberScale(), fx = ember.x + 16;   // fx = the middle of his feet
+            const sc = emberScale(), fx = ember.x + 16;                     // fx = the middle of his feet
             ctx.save();
             ctx.translate(fx, ember.y);
             ctx.scale(sc, sc);
@@ -467,7 +463,7 @@
             drawSnow();
             drawDark();
             ctx.fillStyle = '#ffdf5a';
-            for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);   // drawn after the dark, so they glow
+            for (const b of birds) ctx.fillRect(b.x - 6, b.y - 2, 2, 2);    // drawn after the dark, so they glow
             drawNoseBar();
             if (runTime < HELP_TIME && !gameOver) {
                 ctx.fillStyle = '#e8eef7';
@@ -496,7 +492,7 @@
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(Math.ceil(shiftTime), cx, cy);
-                ctx.textBaseline = 'alphabetic';    // put it back for the other text
+                ctx.textBaseline = 'alphabetic';                               // put it back for the other text
             }
             // draw score and game over text
             ctx.fillStyle = '#e8eef7';
@@ -517,11 +513,11 @@
                 if (canRestart()) {
                     ctx.font = '16px monospace';
                     ctx.fillText('Press Space or tap to run again', cv.width / 2, cv.height / 2);
-                    ctx.font = '24px monospace';    // resets font back for score line
+                    ctx.font = '24px monospace';                             // resets font back for score line
                 }
                 ctx.fillText('Score: ' + Math.floor(score), cv.width / 2, 220); // show score when game over
-                if (newBest) {      // show new best message if this is a new best score
-                    ctx.fillStyle = '#ffdf5a';      // gold
+                if (newBest) {                                              // show new best messagee
+                    ctx.fillStyle = '#ffdf5a';                              // gold
                     ctx.fillText('New best!', cv.width / 2, 180);
                 }
             }
@@ -531,13 +527,13 @@
             }
         }
 
-        function emberBox() {               // embers hit box for collision detection
+        function emberBox() {                                               // embers hit box for collision detection
             const sc = emberScale(), fx = ember.x + 16;
             return { left: fx - 14 * sc, right: fx + 18 * sc, top: ember.y - 30 * sc, bottom: ember.y };
         }
 
-        const CHIMNEY_PAD = 6;              // px shaved off each side and the top of a chimney when checking a crash: grazes are forgiven
-        function hits(c) {                  // collision detection with a chimney
+        const CHIMNEY_PAD = 6;                                             // px shaved off each side and the top of a chimney when checking a crash: grazes are forgiven
+        function hits(c) {                                                 // collision detection with a chimney
             const e = emberBox();
             const top = ROOF - c.h + CHIMNEY_PAD;
             return e.left < c.x + c.w - CHIMNEY_PAD && e.right > c.x + CHIMNEY_PAD &&
@@ -565,7 +561,7 @@
 
         function update(dt) {
             // the game's numbers change here
-            if (gameOver) return;           // stop game if ember hit a chimney
+            if (gameOver) return;                                          // stop game if ember hit a chimney
             noseOn = noseHeld && !noseLocked;
             if (noseOn) {
                 energy -= dt / NOSE_DRAIN;
@@ -574,8 +570,8 @@
                 energy = Math.min(1, energy + dt / NOSE_REFILL);
                 if (energy >= NOSE_RELIGHT) noseLocked = false;
             }
-            speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);   // speed up the game
-            runTime += dt; flash = Math.max(0, flash - dt * 3);    // gone in a third of a second
+            speed = Math.min(speed + SPEED_GAIN * dt, MAX_SPEED);         // speed up the game
+            runTime += dt; flash = Math.max(0, flash - dt * 3);           // gone in a third of a second
             backX += speed * BACK_PARALLAX * dt;
             if (shifted && !leap) {
                 shiftTime -= dt;
@@ -586,11 +582,11 @@
                     if (!blocked) { shifted = false; startLeap(ROOF); }       // wait up here until the roof below is clear
                 }
             }
-            score += speed * dt / 10;       // score is distance traveled
-            const prevFeet = ember.y;       // where his feet were before moving
+            score += speed * dt / 10;                                    // score is distance traveled
+            const prevFeet = ember.y;                                    // where his feet were before moving
             if (leap) {
                 leap.t += dt / LEAP_TIME;
-                const k = Math.min(1, leap.t);           // 0 to 1 through the leap
+                const k = Math.min(1, leap.t);                           // 0 to 1 through the leap
                 ember.y = leap.from + (leap.to - leap.from) * k - Math.sin(k * Math.PI) * 60;   // slide across plus a hop
                 if (k >= 1) leap = null;
             } else {
@@ -599,11 +595,11 @@
                 let floor = shifted ? BACK_ROOF : ROOF;
                 const e = emberBox();
                 if (!shifted) for (const c of chimneys) {
-                    const top = ROOF - c.h - 5;    // top of snow roof
+                    const top = ROOF - c.h - 5;                         // top of snow roof
                     const over = e.left < c.x + c.w && e.right > c.x;   // ember is over chimney
                     if (over && prevFeet <= top + 1) floor = Math.min(floor, top);   // if ember was above the chimney last frame, floor is the top of the chimney
                 }
-                if (ember.y > floor) {          // if ember is below the floor, put him on the floor
+                if (ember.y > floor) {                                  // if ember is below the floor, put him on the floor
                     ember.y = floor;
                     ember.vy = 0;
                     ember.onGround = true;
@@ -614,14 +610,14 @@
             if (ember.onGround) { ember.coyote = COYOTE; ember.airJumps = AIR_JUMPS; }
             else ember.coyote -= dt;
             if (ember.onGround) ember.legTime += dt * speed / START_SPEED;   // move legs faster as speed increases
-            for (const c of chimneys) c.x -= speed * dt;    // slide left
+            for (const c of chimneys) c.x -= speed * dt;                 // slide left
             const lastC = chimneys[chimneys.length - 1];
-            const landingClear = shifted && shiftTime < CLEAR_TIME;   // keep the roof clear for the drop back
+            const landingClear = shifted && shiftTime < CLEAR_TIME;      // keep the roof clear for the drop back
             if (!landingClear && (!lastC || lastC.x < cv.width - gapNeeded)) {
                 addChimney(cv.width + 10);
                 gapNeeded = GAP_MIN + Math.random() * (GAP_MAX - GAP_MIN);
             }
-            chimneys = chimneys.filter(c => c.x + c.w > 0);   // remove offscreen chimneys
+            chimneys = chimneys.filter(c => c.x + c.w > 0);             // remove offscreen chimneys
             presentGap -= speed * dt;
             if (presentGap <= 0 && phase() >= 1) {
                 addPresent();
@@ -629,12 +625,12 @@
             }
             keepPresentsClear();
             for (const p of presents) {
-                if (p.carrier) continue;          // a bird has it: the bird moves it
+                if (p.carrier) continue;                               // a bird has it: the bird moves it
                 p.x -= speed * dt;
                 if (p.y < p.home) p.y = Math.min(p.home, p.y + 120 * dt);   // dropped ones float back down
             }
             for (const b of birds) {
-                b.x -= speed * dt;                       // birds slide with the world too
+                b.x -= speed * dt;                                     // birds slide with the world too
                 if (b.state === 'hunt') {
                     const p = b.target;
                     if (p.got || p.carrier) { b.state = 'leave'; continue; }   // too late, give up
@@ -647,8 +643,8 @@
                     }
                 }
                 else {
-                    b.x += (speed + 120) * dt;   // cancels the slide, then flies off right
-                    b.y -= 160 * dt;             // and up
+                    b.x += (speed + 120) * dt;                        // cancels the slide, then flies off right
+                    b.y -= 160 * dt;                                  // and up
                 }
                 if (b.state === 'carry') { b.target.x = b.x - 8; b.target.y = b.y + 6; }   // present hangs under it
             }
@@ -670,14 +666,14 @@
                 }
                 if (p.bird && p.x < cv.width * BIRD_LAUNCH) {            // the bird dives in now
                     birds.push({ x: p.x + 150, y: -30, target: p, state: 'hunt' });
-                    p.bird = false;                              // only one bird per present
+                    p.bird = false;                                      // only one bird per present
                 }
             }
             presents = presents.filter(p => !p.got && p.x + p.s > 0 && p.y > -40);   // grabbed, gone left, or carried off the top
             birds = birds.filter(b => b.y > -60 && b.x > -100 && b.x < cv.width + 300);
-            if (!shifted && !leap) ornamentGap -= speed * dt;   // only counts on the front row
+            if (!shifted && !leap) ornamentGap -= speed * dt;            // only counts on the front row
             if (ornamentGap <= 0 && !ornament && !shifted && phase() >= 3) {
-                ornament = { x: cv.width + 10, y: ROOF - 90 };   // jump height, above every chimney
+                ornament = { x: cv.width + 10, y: ROOF - 90 };           // jump height, above every chimney
                 ornamentGap = ORNAMENT_GAP_MIN + Math.random() * (ORNAMENT_GAP_MAX - ORNAMENT_GAP_MIN);
             }
             if (ornament) {
@@ -728,7 +724,7 @@
             beep(450, 0.12, { to: 900 });
         }
         function jumpRelease() {
-            if (ember.vy < 0) ember.vy *= 0.5;    // let go early = short hop
+            if (ember.vy < 0) ember.vy *= 0.5;                          // let go early = short hop
         }
         // jump on space, up arrow, or W
         document.addEventListener('keydown', e => {
@@ -748,20 +744,20 @@
             if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') noseHeld = false;
         });
         // touch controls: hold left half = nose, tap right half = jump
-        let noseTouch = null;   // id of the finger holding the nose
+        let noseTouch = null;                                           // id of the finger holding the nose
 
         document.addEventListener('touchstart', e => {
-            e.preventDefault();                       // no zooming or scrolling
-            startAudio();                                                    // NEW: first tap turns sound on
+            e.preventDefault();                                        // no zooming or scrolling
+            startAudio();                                              // first tap turns sound on
             for (const t of e.changedTouches) {
-                const r = cv.getBoundingClientRect();                        // NEW: where the canvas is on screen
-                const cx = (t.clientX - r.left) * cv.width / r.width, cy = (t.clientY - r.top) * cv.height / r.height;   // NEW: finger in game pixels
-                if (cx > cv.width - 90 && cy < 80) { toggleMute(); continue; }   // NEW: top right corner = mute
+                const r = cv.getBoundingClientRect();                        // where the canvas is on screen
+                const cx = (t.clientX - r.left) * cv.width / r.width, cy = (t.clientY - r.top) * cv.height / r.height;
+                if (cx > cv.width - 90 && cy < 80) { toggleMute(); continue; }   // top right corner = mute
                 if (gameOver) { if (canRestart()) reset(); return; }    // any tap restarts, after the pause
                 if (t.clientX < window.innerWidth / 2) { noseTouch = t.identifier; noseHeld = true; }
                 else jumpPress();
             }
-        }, { passive: false });                       // needed or preventDefault is ignored
+        }, { passive: false });                                        // needed or preventDefault is ignored
 
         function touchUp(e) {
             for (const t of e.changedTouches) {
@@ -770,7 +766,7 @@
             }
         }
         document.addEventListener('touchend', touchUp);
-        document.addEventListener('touchend', startAudio);   // iPhone only counts touchend or click as "the user wants sound"
+        document.addEventListener('touchend', startAudio);             // iPhone only counts touchend or click as "the user wants sound"
         document.addEventListener('click', startAudio);
         document.addEventListener('touchcancel', touchUp);
 
